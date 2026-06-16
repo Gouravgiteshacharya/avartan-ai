@@ -25,6 +25,7 @@ import {
   createBasicGeneratedListing,
   createTemporaryProduct,
   findDemoProductByUrl,
+  findClosestDemoProduct,
   findPartialDemoProduct,
   normalizeUrl,
 } from "@/lib/productUrlIntelligence";
@@ -118,7 +119,7 @@ export function AvartanProvider({ children }: { children: ReactNode }) {
 
 const navItems = [
   { href: "/app/setup", label: "Setup", longLabel: "Product Setup", icon: "01" },
-  { href: "/app/source-discovery", label: "Sources", longLabel: "Source Discovery", icon: "02" },
+  { href: "/app/source-discovery", label: "Signals", longLabel: "Signal Discovery", icon: "02" },
   { href: "/app/review-intelligence", label: "Review Intelligence", longLabel: "Review Intelligence", icon: "03" },
   { href: "/app/market-gap-radar", label: "Market Gaps", longLabel: "Market Gap Radar", icon: "04" },
   { href: "/app/listing-generator", label: "Listing", longLabel: "Listing Generator", icon: "05" },
@@ -191,8 +192,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="sidebar-foot">
           <span className="signal-dot" />
           <div>
-            <strong>Demo intelligence</strong>
-            <p>Simulated marketplace, competitor, and social signals.</p>
+            <strong>Demo Intelligence Mode</strong>
+            <p>URL extraction plus a 100-product demo intelligence dataset. Live scraping is future scope.</p>
           </div>
         </div>
       </aside>
@@ -212,6 +213,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="header-actions">
+            <span
+              className="mode-badge"
+              title="This MVP uses URL-based extraction, editable product profiles, and a 100-product demo intelligence dataset. Live marketplace scraping and social listening are planned for future scope."
+            >
+              Demo Intelligence Mode
+            </span>
             {product ? <Badge tone="positive">Intelligence loaded</Badge> : <Badge tone="warning">Setup required</Badge>}
             <Link className="button button-dark button-small" href={product ? "/app/listing-generator" : "/app/setup"}>
               {product ? "Generate listing" : "Select product"}
@@ -245,6 +252,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {product && pathname !== "/app/setup" && (
           <div className="selected-product-bar">
             <div><span className="product-avatar">{product.productName.charAt(0)}</span><div><strong>{product.productName}</strong><p>{product.brandName} · {product.segment} · {product.platform}</p></div></div>
+            <div><span>Mode</span><strong>Demo Intelligence</strong></div>
             <div><span>Rating</span><strong>{product.rating > 0 ? `★ ${product.rating}` : "Not available"}</strong></div>
             <div><span>Reviews</span><strong>{product.reviewCount > 0 ? product.reviewCount.toLocaleString("en-IN") : "Not available"}</strong></div>
             <Link href="/app/setup">Change Product</Link>
@@ -331,8 +339,8 @@ export function StartExperience() {
   const { clearProduct } = useAvartan();
   const steps = [
     ["01", "Paste product URL", "Paste a product URL from a marketplace or brand store, or choose a demo product."],
-    ["02", "Review extracted profile", "Avartan auto-fills product name, brand, category, description, rating, and review context where available."],
-    ["03", "Discover market signals", "Explore customer language, review themes, competitor patterns, and market opportunities."],
+    ["02", "Review extracted profile", "Avartan extracts basic details from URLs and uses complete demo intelligence when a demo profile is selected."],
+    ["03", "Discover market signals", "Explore customer language, review themes, competitor patterns, and market opportunities from the demo intelligence layer."],
     ["04", "Generate better listing", "Use the selected product profile and available intelligence to improve the product page."],
   ];
 
@@ -343,7 +351,7 @@ export function StartExperience() {
         <div className="start-intro">
           <p className="eyebrow">Guided product analysis</p>
           <h1>Start your product intelligence scan</h1>
-          <p>Paste a product URL or choose a demo product. Avartan will extract product details, discover review signals, compare competitor patterns, and generate a stronger listing.</p>
+          <p>Paste a product URL or choose a demo product. Avartan will extract editable product details, map available signals, compare competitor patterns, and generate a stronger listing.</p>
         </div>
         <div className="start-steps">
           {steps.map(([number, title, description]) => (
@@ -370,7 +378,7 @@ export function StartExperience() {
             Explore Demo Product
           </button>
         </div>
-        <small>Demo intelligence uses simulated marketplace, competitor, and social review signals.</small>
+        <small>Demo Intelligence Mode uses URL-based extraction, editable profiles, and a 100-product demo intelligence dataset. Live scraping and social listening are future scope.</small>
       </section>
     </main>
   );
@@ -399,15 +407,65 @@ function PageHeading({
   );
 }
 
+const mvpTransparencyText = "This MVP uses URL-based extraction, editable product profiles, and a 100-product demo intelligence dataset. Live marketplace scraping and social listening are planned for future scope.";
+
+function MvpTransparencyNote() {
+  return (
+    <div className="mvp-note">
+      <Badge tone="indigo">Demo Intelligence Mode</Badge>
+      <span>{mvpTransparencyText}</span>
+    </div>
+  );
+}
+
+function signalStrength(score: number) {
+  if (score >= 75) return { label: "Strong signal", tone: "positive" as const };
+  if (score >= 45) return { label: "Moderate signal", tone: "warning" as const };
+  return { label: "Weak signal", tone: "neutral" as const };
+}
+
+function getSourceStrength(item: SourceDiscoveryItem, relatedSignals: ReviewSignal[]) {
+  const score = relatedSignals.length
+    ? Math.round(relatedSignals.reduce((sum, signal) => sum + signal.frequency, 0) / relatedSignals.length)
+    : Math.min(95, item.signalsFound);
+  return { score, ...signalStrength(score) };
+}
+
+function sourceMeaning(source: SourceDiscoveryItem["source"]) {
+  const meanings: Record<SourceDiscoveryItem["source"], string> = {
+    "Product Page Reviews": "Customer review patterns from the selected product profile.",
+    "Marketplace Q&A": "Buyer questions that reveal missing information before purchase.",
+    "Competitor Listings": "How nearby products position benefits, proof points, and gaps.",
+    Reddit: "Public conversation-style context from simulated community discussions.",
+    X: "Short-form public conversation patterns represented in demo intelligence.",
+    Instagram: "Social commerce language and buyer reactions represented in demo intelligence.",
+    "YouTube Comments": "Longer public reaction themes represented in demo intelligence.",
+    "Blogs & Forums": "Context from simulated public web discussions and guides.",
+    LinkedIn: "Professional or brand conversation context represented in demo intelligence.",
+    "Public Web": "General public web context represented in the demo dataset.",
+  };
+  return meanings[source];
+}
+
+function sourceListingImpact(source: SourceDiscoveryItem["source"]) {
+  if (source === "Competitor Listings") return "Use competitor misses as explicit proof points in the title, bullets, and comparison-led copy.";
+  if (source === "Marketplace Q&A") return "Answer repeated buyer questions directly in bullets, specs, or the opening description.";
+  if (source === "Product Page Reviews") return "Turn repeated praise, doubts, and objections into clearer listing claims.";
+  return "Use this context to choose customer language, clarify trust points, and avoid generic category copy.";
+}
+
 export function ProductUrlAnalyzer() {
   const { setProduct, clearProduct } = useAvartan();
+  const router = useRouter();
   const [url, setUrl] = useState("");
   const [demoProductId, setDemoProductId] = useState("");
   const [message, setMessage] = useState("");
+  const [closestProduct, setClosestProduct] = useState<AvartanProduct | null>(null);
 
   const analyze = () => {
+    setClosestProduct(null);
     if (!url.trim()) {
-      setMessage("Please paste a product URL to analyze.");
+      setMessage("Please paste a product URL or choose a demo product to continue.");
       return;
     }
     if (!normalizeUrl(url)) {
@@ -432,9 +490,11 @@ export function ProductUrlAnalyzer() {
     }
 
     const temporaryProduct = createTemporaryProduct(url);
+    const closest = findClosestDemoProduct(`${temporaryProduct.productName} ${temporaryProduct.category} ${temporaryProduct.segment}`);
     clearProduct();
     setProduct(temporaryProduct);
-    setMessage("Live marketplace scraping is limited in this MVP. Avartan extracted basic details from the URL and created an editable product profile.");
+    setClosestProduct(closest);
+    setMessage("Avartan extracted basic product details from your URL. Full marketplace extraction is limited in this MVP, so you can continue with an editable profile or load the closest demo intelligence profile.");
   };
 
   const loadDemo = () => {
@@ -445,7 +505,20 @@ export function ProductUrlAnalyzer() {
     const selected = avartanDemoProducts.find((item) => item.id === demoProductId);
     if (!selected) return;
     setProduct(selected);
+    setClosestProduct(null);
     setMessage("Demo product loaded. Its full intelligence profile is ready.");
+  };
+
+  const loadClosestDemo = () => {
+    if (!closestProduct) return;
+    setProduct({
+      ...closestProduct,
+      profileType: "demo",
+      intelligenceNote: "For this MVP, Avartan matched this product URL to the closest demo intelligence profile to simulate review, competitor, and market gap analysis.",
+    });
+    setDemoProductId(closestProduct.id);
+    setClosestProduct(null);
+    setMessage("For this MVP, Avartan matched this product URL to the closest demo intelligence profile to simulate review, competitor, and market gap analysis.");
   };
 
   return (
@@ -453,11 +526,11 @@ export function ProductUrlAnalyzer() {
       <div className="analyzer-copy">
         <Badge tone="indigo">Product URL intelligence</Badge>
         <h2>Start with what your customers already see.</h2>
-        <p>Paste a demo URL or choose a sample product. Avartan will assemble its listing, review, competitor, and category context.</p>
+        <p>Use either path. A URL creates an editable profile and matches demo intelligence where possible; a demo product loads a complete intelligence profile.</p>
       </div>
       <div className="setup-paths">
         <div className="setup-path">
-          <div className="setup-path-heading"><span>A</span><div><strong>Paste product URL</strong><p>Analyze a marketplace or brand-store link.</p></div></div>
+          <div className="setup-path-heading"><span>A</span><div><strong>Paste a product URL</strong><p>Use any product link. Avartan will extract basic details and match demo intelligence where possible.</p></div></div>
           <label htmlFor="product-url">Product URL</label>
           <input
             id="product-url"
@@ -469,7 +542,7 @@ export function ProductUrlAnalyzer() {
         </div>
         <div className="setup-path-divider"><span>OR</span></div>
         <div className="setup-path">
-          <div className="setup-path-heading"><span>B</span><div><strong>Choose a demo product</strong><p>Explore Avartan with a complete intelligence profile.</p></div></div>
+          <div className="setup-path-heading"><span>B</span><div><strong>Or choose a demo product</strong><p>Explore Avartan with a complete demo intelligence profile.</p></div></div>
           <label htmlFor="demo-product">Demo product</label>
           <select
             id="demo-product"
@@ -491,6 +564,13 @@ export function ProductUrlAnalyzer() {
       <div className="analyzer-footer">
         <p className="scope-note">Real-time scraping and social listening are planned for future scope. This MVP uses demo intelligence and URL-based profile extraction.</p>
         {message && <div className={`form-message ${message.startsWith("Please") ? "warning" : ""}`}>{message}</div>}
+        {closestProduct && (
+          <div className="url-fallback-actions horizontal">
+            <button className="button button-gold" onClick={() => router.push("/app/listing-generator")}>Continue with editable profile</button>
+            <button className="button button-outline-light" onClick={loadClosestDemo}>Load closest demo intelligence</button>
+            <button className="button button-outline-light" onClick={() => setMessage("Choose a demo product from Section B to explore a complete intelligence profile.")}>Choose demo product</button>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -585,7 +665,7 @@ export function EditableProductProfile() {
         >
           {saved ? "Profile Saved ✓" : "Save Profile"}
         </button>
-        <button className="button button-gold" onClick={() => router.push("/app/source-discovery")}>Continue to Source Discovery →</button>
+        <button className="button button-gold" onClick={() => router.push("/app/source-discovery")}>Continue to Signal Discovery →</button>
         <button
           className="text-link"
           onClick={() => {
@@ -633,7 +713,7 @@ export function ProductExtractionStatus() {
 
 function TemporaryAnalysisFallback({ kind }: { kind: DashboardKind }) {
   const content: Record<Exclude<DashboardKind, "setup" | "generator" | "comparison">, [string, string]> = {
-    sources: ["No live sources were collected", "Real-time marketplace scraping and social listening are not enabled in this MVP. Continue editing the product profile or load the closest demo intelligence profile."],
+    sources: ["No live signals were collected", "Real-time marketplace scraping and social listening are not enabled in this MVP. Continue editing the product profile or load the closest demo intelligence profile."],
     reviews: ["Review intelligence is not available yet", "This URL-derived profile has no verified review corpus. Avartan will not invent customer praise, complaints, or repeated phrases."],
     gaps: ["Market-gap evidence needs a demo profile", "Competitor benchmarks and category gaps require the simulated demo intelligence dataset. Your editable product details remain available for basic listing generation."],
     assistant: ["Assistant evidence is limited", "The assistant needs review, competitor, and market-gap context for grounded answers. Load a demo intelligence profile or continue with the basic listing generator."],
@@ -649,8 +729,17 @@ function TemporaryAnalysisFallback({ kind }: { kind: DashboardKind }) {
   );
 }
 
-export function SourceDiscoveryCard({ item, onOpen }: { item: SourceDiscoveryItem; onOpen: () => void }) {
+export function SourceDiscoveryCard({
+  item,
+  relatedSignals,
+  onOpen,
+}: {
+  item: SourceDiscoveryItem;
+  relatedSignals: ReviewSignal[];
+  onOpen: () => void;
+}) {
   const tone = item.status === "Found" ? "positive" : item.status === "Limited" ? "warning" : "neutral";
+  const strength = getSourceStrength(item, relatedSignals);
   return (
     <button className="insight-card source-card" onClick={onOpen}>
       <div className="card-topline">
@@ -658,9 +747,14 @@ export function SourceDiscoveryCard({ item, onOpen }: { item: SourceDiscoveryIte
         <Badge tone={tone}>{item.status}</Badge>
       </div>
       <h3>{item.source}</h3>
+      <dl className="source-card-meta">
+        <dt>Signals found</dt><dd>{item.signalsFound}</dd>
+        <dt>Signal strength</dt><dd><Badge tone={strength.tone}>{strength.label}</Badge></dd>
+      </dl>
       <p>{item.summary}</p>
+      <small><strong>How this affects your listing</strong>{sourceListingImpact(item.source)}</small>
       <div className="card-footer">
-        <strong>{item.signalsFound} signals</strong>
+        <strong>{strength.score}% strength</strong>
         <span>View details →</span>
       </div>
     </button>
@@ -691,11 +785,12 @@ export function InsightMetricCard({
 }
 
 export function ReviewSignalCard({ signal, onOpen }: { signal: ReviewSignal; onOpen: () => void }) {
+  const strength = signalStrength(signal.frequency);
   return (
     <button className="signal-card" onClick={onOpen}>
       <div>
         <Badge tone={signal.sentiment === "Positive" ? "positive" : signal.sentiment === "Negative" ? "negative" : "neutral"}>{signal.sentiment}</Badge>
-        <span>{signal.frequency}% frequency</span>
+        <span>{signal.frequency}% · {strength.label}</span>
       </div>
       <h3>{signal.theme}</h3>
       <p>“{signal.signalText}”</p>
@@ -737,9 +832,9 @@ export function CompetitorBenchmarkTable({ competitors, onOpen }: { competitors:
 export function MarketGapCard({ gap, onOpen }: { gap: MarketGap; onOpen: () => void }) {
   return (
     <button className="insight-card gap-card" onClick={onOpen}>
-      <div className="card-topline"><span className="gap-index">GAP</span><Badge tone={gap.priority === "High" ? "negative" : "warning"}>{gap.priority}</Badge></div>
+      <div className="card-topline"><span className="gap-index">GAP</span><Badge tone={gap.priority === "High" ? "negative" : "warning"}>Priority: {gap.priority}</Badge></div>
       <h3>{gap.gapTitle}</h3>
-      <dl><dt>Customer need</dt><dd>{gap.customerNeed}</dd><dt>Seller opportunity</dt><dd>{gap.sellerOpportunity}</dd></dl>
+      <dl><dt>What customers need</dt><dd>{gap.customerNeed}</dd><dt>What competitors miss</dt><dd>{gap.competitorWeakness}</dd><dt>What the seller should do</dt><dd>{gap.sellerOpportunity}</dd></dl>
       <span className="card-arrow">Open opportunity →</span>
     </button>
   );
@@ -759,7 +854,7 @@ export function SellerAdvantageCard({ advantage, onOpen }: { advantage: SellerAd
   return (
     <button className="list-insight advantage" onClick={onOpen}>
       <span className="list-icon">+</span>
-      <div><h3>{advantage.advantageTitle}</h3><p>{advantage.expectedImpact}</p></div>
+      <div><h3>{advantage.advantageTitle}</h3><p><strong>Why it matters:</strong> {advantage.reason}</p><p><strong>Recommended action:</strong> {advantage.recommendedAction}</p><p><strong>Expected impact:</strong> {advantage.expectedImpact}</p></div>
       <span>Use →</span>
     </button>
   );
@@ -779,13 +874,16 @@ export function CopyButton({ text }: { text: string }) {
 export function GeneratedListingCard({
   label,
   content,
+  explanation,
   onExplain,
 }: {
   label: string;
   content: string | string[];
+  explanation?: ListingExplanation;
   onExplain: () => void;
 }) {
   const text = Array.isArray(content) ? content.join("\n") : content;
+  const explanationLabel = label.toLowerCase().includes("title") ? "Why this title is better" : "Why this output is better";
   return (
     <article
       className="generated-card"
@@ -798,8 +896,15 @@ export function GeneratedListingCard({
     >
       <div className="generated-head"><span>{label}</span><CopyButton text={text} /></div>
       {Array.isArray(content) ? <ul>{content.map((item) => <li key={item}>{item}</li>)}</ul> : <p>{content}</p>}
+      {explanation && (
+        <div className="generated-evidence">
+          <p><strong>{explanationLabel}</strong>{explanation.whyBetter}</p>
+          <p><strong>Customer signals used</strong>{explanation.customerPhrasesIncluded.slice(0, 3).join(" · ")}</p>
+          <p><strong>Market gaps addressed</strong>{explanation.marketGapsAddressed.slice(0, 2).join(" · ")}</p>
+        </div>
+      )}
       <div className="generated-actions">
-        <button onClick={(event) => { event.stopPropagation(); onExplain(); }}>Explain intelligence</button>
+        <button onClick={(event) => { event.stopPropagation(); onExplain(); }}>Explain</button>
         <button onClick={(event) => { event.stopPropagation(); onExplain(); }}>Use this insight</button>
       </div>
     </article>
@@ -874,6 +979,9 @@ function ListingGeneratorExperience({
           {generating ? "Generating with AI..." : "Generate with AI"}
         </button>
       </section>
+      <div className="ai-generation-note">
+        AI generation uses the selected product profile, review signals, market gaps, customer language, and seller advantages. If the API is unavailable, Avartan uses fallback demo intelligence.
+      </div>
       {notice && <div className="ai-fallback-notice"><strong>Using fallback intelligence</strong><span>{notice}</span></div>}
       <div className="generated-grid" aria-busy={generating}>
         {cards.map((card) => (
@@ -881,6 +989,7 @@ function ListingGeneratorExperience({
             key={card.label}
             label={card.label}
             content={card.content}
+            explanation={explanation}
             onExplain={() => onExplain(card.label, listing, explanation)}
           />
         ))}
@@ -926,12 +1035,12 @@ export function BeforeAfterComparison({ onOpen }: { onOpen: (summary: string) =>
 }
 
 const assistantPrompts = [
-  "How can my listing stand out?",
-  "What are competitors missing?",
-  "Rewrite this for Amazon.",
-  "What customer phrases should I use?",
-  "What are the biggest complaints in this segment?",
-  "How can I make this description more premium?",
+  "How can this product listing stand out from competitors?",
+  "Which customer complaints should we address in the description?",
+  "What market gap should this seller use as an advantage?",
+  "Rewrite this listing for better buyer trust.",
+  "Which customer phrases should be used in the copy?",
+  "How can we make this product sound more premium?",
 ];
 
 export function AssistantChat() {
@@ -1016,6 +1125,7 @@ export function DashboardScreen({ kind }: { kind: DashboardKind }) {
     return (
       <>
         <PageHeading eyebrow="Step 01 · Product setup" title="Give Avartan a product to understand." description="Start with a URL, verify the extracted profile, and shape the analysis around your customer and goal." step="01 / 07" />
+        <MvpTransparencyNote />
         <ProductUrlAnalyzer />
         {product ? (
           <>
@@ -1035,7 +1145,7 @@ export function DashboardScreen({ kind }: { kind: DashboardKind }) {
     return (
       <EmptyState
         title="Start by adding a product URL or choosing a demo product."
-        description="Avartan needs a product profile before it can discover sources, interpret reviews, compare competitors, or generate listing copy."
+        description="Avartan needs a product profile before it can discover signals, interpret reviews, compare competitors, or generate listing copy."
         actionHref="/app/setup"
         actionLabel="Go to Product Setup"
       />
@@ -1119,28 +1229,58 @@ export function DashboardScreen({ kind }: { kind: DashboardKind }) {
     <>
       {kind === "sources" && (
         <>
-          <PageHeading eyebrow="Step 02 · Source discovery" title="See where the market is speaking." description="A transparent view of the simulated sources informing this product’s intelligence profile." step="02 / 07" />
+          <PageHeading
+            eyebrow="Step 02 · Signal Discovery"
+            title="See which signals shape the listing."
+            description="Avartan maps the available review, competitor, and market signals for this product before generating listing insights. In this MVP, these signals come from demo intelligence and simulated public sources."
+            step="02 / 07"
+          />
+          <MvpTransparencyNote />
+          <div className="explanation-grid">
+            <section className="explanation-box">
+              <h2>What is a signal?</h2>
+              <p>A signal is a repeated clue from customer reviews, competitor listings, marketplace questions, or public conversations. Avartan uses these signals to understand what buyers care about and what the product listing should improve.</p>
+            </section>
+            <section className="explanation-box">
+              <h2>What is signal strength?</h2>
+              <p>Signal strength shows how important a signal is for the listing. Strong signals are repeated often and directly affect buyer trust, clarity, or conversion. Moderate signals are useful but secondary. Weak signals are background context.</p>
+            </section>
+          </div>
           <div className="summary-strip">
             <div><span>Total signals</span><strong>{product.sourceDiscovery.reduce((sum, item) => sum + item.signalsFound, 0)}</strong></div>
-            <div><span>Sources explored</span><strong>{product.sourceDiscovery.length}</strong></div>
+            <div><span>Signal sources</span><strong>{product.sourceDiscovery.length}</strong></div>
             <div><span>Strong coverage</span><strong>{product.sourceDiscovery.filter((item) => item.status === "Found").length}</strong></div>
             <p>Demo intelligence generated from simulated marketplace, competitor, and social review signals.</p>
           </div>
           <div className="card-grid three">
-            {product.sourceDiscovery.map((item) => <SourceDiscoveryCard item={item} key={item.source} onOpen={() => setDetail({
-              eyebrow: "Source discovery",
-              title: item.source,
-              description: item.summary,
-              rows: [
-                { label: "Discovery status", value: <Badge tone={item.status === "Found" ? "positive" : "neutral"}>{item.status}</Badge> },
-                { label: "Signals found", value: item.signalsFound },
-                { label: "MVP limitation", value: "Phase 1 uses a deterministic simulated corpus and does not scrape live platforms." },
-                { label: "Listing strategy", value: item.source === "Competitor Listings" ? "Differentiate positioning and fill missing decision details." : "Translate repeated buyer language into clearer product claims." },
-              ],
-              signals: product.reviewSignals.filter((signal) => signal.source === item.source),
-              recommendedAction: item.source === "Competitor Listings" ? "Use the missed competitor details as explicit proof points in title and bullets." : "Use the strongest repeated signal in one benefit-led listing section.",
-              impact: "Improves relevance and helps the listing answer higher-intent buyer questions.",
-            })} />)}
+            {product.sourceDiscovery.map((item) => {
+              const relatedSignals = product.reviewSignals.filter((signal) => signal.source === item.source);
+              const strength = getSourceStrength(item, relatedSignals);
+              return (
+                <SourceDiscoveryCard
+                  item={item}
+                  relatedSignals={relatedSignals}
+                  key={item.source}
+                  onOpen={() => setDetail({
+                    eyebrow: "Signal Discovery",
+                    title: item.source,
+                    description: sourceMeaning(item.source),
+                    rows: [
+                      { label: "What this source means", value: sourceMeaning(item.source) },
+                      { label: "Discovery status", value: <Badge tone={item.status === "Found" ? "positive" : item.status === "Limited" ? "warning" : "neutral"}>{item.status}</Badge> },
+                      { label: "Signals found", value: item.signalsFound },
+                      { label: "Signal strength", value: <Badge tone={strength.tone}>{strength.label} · {strength.score}%</Badge> },
+                      { label: "Key evidence", value: relatedSignals.length ? relatedSignals.slice(0, 3).map((signal) => signal.theme).join(" · ") : item.summary },
+                      { label: "How this affects the product listing", value: sourceListingImpact(item.source) },
+                      { label: "MVP limitation note", value: "This MVP uses demo intelligence and simulated public signals. Live source integrations are planned for future scope." },
+                    ],
+                    signals: relatedSignals,
+                    recommendedAction: sourceListingImpact(item.source),
+                    impact: "Expected listing impact: clearer customer language, stronger trust details, and fewer unanswered purchase questions.",
+                  })}
+                />
+              );
+            })}
           </div>
         </>
       )}
@@ -1161,20 +1301,22 @@ export function DashboardScreen({ kind }: { kind: DashboardKind }) {
       )}
       {kind === "gaps" && (
         <>
-          <PageHeading eyebrow="Step 04 · Market gap radar" title="Find the space competitors leave open." description="Benchmark category patterns, expose buyer uncertainty, and identify advantages your listing can own." step="04 / 07" />
+          <PageHeading eyebrow="Step 04 · Market Gap Radar" title="Find where this seller can stand out." description="Market Gap Radar compares customer signals, competitor positioning, and category weaknesses to show where the seller can stand out." step="04 / 07" />
+          <MvpTransparencyNote />
           <section className="content-card">
-            <div className="section-title compact"><div><p className="eyebrow">Competitor benchmarking</p><h2>Category position at a glance</h2></div><Badge tone="neutral">3 closest profiles</Badge></div>
+            <div className="section-title compact"><div><p className="eyebrow">Competitor Patterns</p><h2>How nearby products position themselves</h2></div><Badge tone="neutral">3 closest profiles</Badge></div>
             <CompetitorBenchmarkTable competitors={product.competitors} onOpen={(competitor) => setDetail({ eyebrow: "Competitor benchmark", title: `${competitor.competitorBrand} · ${competitor.competitorProductName}`, description: competitor.positioning, rows: [{ label: "Price and rating", value: `₹${competitor.price.toLocaleString("en-IN")} · ★ ${competitor.rating} from ${competitor.reviewCount.toLocaleString("en-IN")} reviews` }, { label: "Strengths", value: competitor.strengths.join(" · ") }, { label: "Weaknesses", value: competitor.weaknesses.join(" · ") }, { label: "Highlighted features", value: competitor.highlightedFeatures.join(" · ") }, { label: "Missed opportunities", value: competitor.missedOpportunities.join(" · ") }] })} />
           </section>
-          <div className="section-title compact"><div><p className="eyebrow">Priority opportunities</p><h2>Market gaps to own</h2></div></div>
+          <div className="section-title compact"><div><p className="eyebrow">Unsolved Customer Needs</p><h2>Market gaps to answer in the listing</h2></div></div>
           <div className="card-grid two">{product.marketGaps.map((gap) => <MarketGapCard gap={gap} key={gap.id} onOpen={() => setDetail({
             eyebrow: `${gap.priority} priority gap`,
             title: gap.gapTitle,
             description: gap.gapDescription,
             rows: [
-              { label: "Customer need", value: gap.customerNeed },
-              { label: "Competitor weakness", value: gap.competitorWeakness },
-              { label: "Seller opportunity", value: gap.sellerOpportunity },
+              { label: "What customers need", value: gap.customerNeed },
+              { label: "What competitors miss", value: gap.competitorWeakness },
+              { label: "What the seller should do", value: gap.sellerOpportunity },
+              { label: "Priority", value: <Badge tone={gap.priority === "High" ? "negative" : "warning"}>{gap.priority}</Badge> },
               { label: "Recommended listing fix", value: `Add a specific title, bullet, or description section that ${gap.sellerOpportunity.toLowerCase()}` },
               { label: "Expected impact", value: "Clearer differentiation and stronger pre-purchase confidence." },
             ],
@@ -1182,8 +1324,8 @@ export function DashboardScreen({ kind }: { kind: DashboardKind }) {
             impact: "Expected impact: improved product comprehension, trust, and conversion readiness.",
           })} />)}</div>
           <div className="dual-columns">
-            <section><div className="section-title compact"><div><p className="eyebrow">Category flaws</p><h2>What the category gets wrong</h2></div></div>{product.categoryFlaws.map((flaw) => <CategoryFlawCard flaw={flaw} key={flaw.id} onOpen={() => setDetail({ eyebrow: "Category flaw", title: flaw.flawTitle, description: flaw.flawDescription, rows: [{ label: "Buyer concern", value: flaw.affectedBuyerConcern }, { label: "How to address it", value: flaw.howSellerCanAddressIt }] })} />)}</section>
-            <section><div className="section-title compact"><div><p className="eyebrow">Seller advantages</p><h2>What your listing can do better</h2></div></div>{product.sellerAdvantages.map((advantage) => <SellerAdvantageCard advantage={advantage} key={advantage.id} onOpen={() => setDetail({ eyebrow: "Seller advantage", title: advantage.advantageTitle, description: advantage.reason, rows: [{ label: "Recommended action", value: advantage.recommendedAction }, { label: "Expected impact", value: advantage.expectedImpact }] })} />)}</section>
+            <section><div className="section-title compact"><div><p className="eyebrow">White Space Opportunities</p><h2>What the category still gets wrong</h2></div></div>{product.categoryFlaws.map((flaw) => <CategoryFlawCard flaw={flaw} key={flaw.id} onOpen={() => setDetail({ eyebrow: "White space opportunity", title: flaw.flawTitle, description: flaw.flawDescription, rows: [{ label: "Buyer concern", value: flaw.affectedBuyerConcern }, { label: "How to address it", value: flaw.howSellerCanAddressIt }] })} />)}</section>
+            <section><div className="section-title compact"><div><p className="eyebrow">Seller Advantage Actions</p><h2>What this seller should do next</h2></div></div>{product.sellerAdvantages.map((advantage) => <SellerAdvantageCard advantage={advantage} key={advantage.id} onOpen={() => setDetail({ eyebrow: "Seller advantage action", title: advantage.advantageTitle, description: advantage.reason, rows: [{ label: "Why it matters", value: advantage.reason }, { label: "Recommended action", value: advantage.recommendedAction }, { label: "Expected impact", value: advantage.expectedImpact }] })} />)}</section>
           </div>
         </>
       )}
@@ -1197,6 +1339,7 @@ export function DashboardScreen({ kind }: { kind: DashboardKind }) {
               : "Shape the output for your platform, tone, and commercial goal, then inspect the intelligence behind every section."}
             step="05 / 07"
           />
+          <MvpTransparencyNote />
           <ListingGeneratorExperience key={product.id} product={product} onExplain={explainGenerated} />
         </>
       )}

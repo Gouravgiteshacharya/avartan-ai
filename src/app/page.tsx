@@ -2,11 +2,11 @@ import Link from "next/link";
 
 const features = [
   ["Product URL Intelligence", "Extract the product context that shapes every decision downstream.", "01"],
-  ["Review Signal Analysis", "Find repeated praise, objections, phrases, and expectations.", "02"],
-  ["Competitor Benchmarking", "See how the category positions itself and where it sounds the same.", "03"],
-  ["Market Gap Radar", "Expose the details customers need but competitors overlook.", "04"],
-  ["AI Listing Generator", "Create platform-aware copy grounded in product evidence.", "05"],
-  ["Evidence-backed Before vs After", "Trace every improvement back to a buyer or market signal.", "06"],
+  ["Signal Discovery", "Map the available review, competitor, and market signals.", "02"],
+  ["Review Intelligence", "Find repeated praise, objections, phrases, and expectations.", "03"],
+  ["Competitor Benchmarking", "See how the category positions itself and where it sounds the same.", "04"],
+  ["Market Gap Radar", "Expose the details customers need but competitors overlook.", "05"],
+  ["AI Listing Generator", "Create platform-aware copy grounded in product evidence.", "06"],
 ];
 
 const categories = [
@@ -29,7 +29,7 @@ export default function Home() {
           <div className="hero-copy">
             <div className="kicker"><i /> Ecommerce listing intelligence</div>
             <h1>Turn customer feedback into product listings that <em>sell better.</em></h1>
-            <p>Avartan AI analyzes product URLs, review signals, competitor listings, and market gaps to generate clearer, stronger, and more customer-aware product descriptions.</p>
+            <p>Avartan AI uses URL-based profile extraction, demo review signals, competitor patterns, and market gaps to generate clearer, stronger, and more customer-aware product descriptions.</p>
             <div className="hero-actions">
               <Link href="/app/start" className="button button-gold">Analyze Product URL <span>→</span></Link>
               <a href="#dataset" className="button button-ghost">View Demo Dataset</a>
@@ -40,7 +40,7 @@ export default function Home() {
             <div className="visual-window">
               <div className="window-bar"><span /><span /><span /><small>avartan.ai / intelligence</small></div>
               <div className="visual-inner">
-                <div className="visual-side"><b>A</b>{["Setup", "Sources", "Reviews", "Gaps", "Generate"].map((item, index) => <span className={index === 3 ? "selected" : ""} key={item}><i>0{index + 1}</i>{item}</span>)}</div>
+                <div className="visual-side"><b>A</b>{["Setup", "Signals", "Reviews", "Gaps", "Generate"].map((item, index) => <span className={index === 3 ? "selected" : ""} key={item}><i>0{index + 1}</i>{item}</span>)}</div>
                 <div className="visual-main">
                   <p>MARKET GAP RADAR</p><h3>Find the space competitors leave open.</h3>
                   <div className="visual-stats"><div><span>Review signals</span><strong>1,248</strong><i /></div><div><span>Competitor gaps</span><strong>12</strong><i /></div><div><span>Listing score</span><strong>84%</strong><i /></div></div>
@@ -110,7 +110,7 @@ export default function Home() {
           <div className="dataset-stats">
             {[["100", "product profiles"], ["10", "ecommerce segments"], ["10", "products per segment"], ["1,000+", "review signals"], ["500+", "social/web signals"], ["300", "competitor profiles"], ["500+", "market gap points"]].map(([value, label]) => <div key={label}><strong>{value}</strong><span>{label}</span></div>)}
           </div>
-          <p className="dataset-note">Demo intelligence is generated from simulated marketplace, competitor, and social review signals.</p>
+          <p className="dataset-note">Demo Intelligence Mode: this MVP uses URL-based extraction, editable product profiles, and a 100-product demo intelligence dataset. Live marketplace scraping and social listening are planned for future scope.</p>
         </section>
 
         <section className="category-section">
